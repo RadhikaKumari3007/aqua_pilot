@@ -710,11 +710,19 @@ class ComplaintStore:
         return self._row_to_engineer(row, wmap.get(row["engineer_id"], 0))
 
     def authenticate_engineer(self, engineer_id: str, password: str) -> EngineerRecord | None:
+        ident = engineer_id.strip()
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT * FROM engineers WHERE UPPER(engineer_id) = UPPER(?)",
-                (engineer_id.strip(),),
+                (ident,),
             ).fetchone()
+            if not row and ident:
+                by_name = conn.execute(
+                    "SELECT * FROM engineers WHERE LOWER(TRIM(full_name)) = LOWER(?)",
+                    (ident,),
+                ).fetchall()
+                if len(by_name) == 1:
+                    row = by_name[0]
             if not row:
                 return None
             stored_hash = row["password_hash"] or ""

@@ -279,15 +279,17 @@ export default function StaffPortalPage() {
                   htmlFor="engineer-id-input"
                   className="mb-1.5 block text-xs font-semibold text-aqua-ink"
                 >
-                  Engineer ID
+                  Engineer ID (or Registered Name)
                 </label>
                 <input
                   id="engineer-id-input"
+                  name="engineer_id"
                   type="text"
+                  autoComplete="off"
                   value={engineerId}
                   onChange={(e) => setEngineerId(e.target.value)}
-                  placeholder="e.g. ENG-0001"
-                  className="h-10 w-full rounded-md border border-aqua-line bg-aqua-deep px-3 font-mono text-sm uppercase text-aqua-ink placeholder:normal-case placeholder:text-aqua-muted/60 focus:border-aqua-cyan focus:outline-none"
+                  placeholder="e.g. ENG-0001 or full name"
+                  className="h-10 w-full rounded-md border border-aqua-line bg-aqua-deep px-3 font-mono text-sm text-aqua-ink placeholder:text-aqua-muted/60 focus:border-aqua-cyan focus:outline-none"
                 />
               </div>
 
@@ -300,11 +302,12 @@ export default function StaffPortalPage() {
                 </label>
                 <input
                   id="engineer-password-input"
+                  name="engineer_password"
                   type="password"
-                  autoComplete="current-password"
+                  autoComplete="new-password"
                   value={engineerPassword}
                   onChange={(e) => setEngineerPassword(e.target.value)}
-                  placeholder="Enter engineer password"
+                  placeholder="Default: aquapilot-eng"
                   className="h-10 w-full rounded-md border border-aqua-line bg-aqua-deep px-3 text-sm text-aqua-ink placeholder:text-aqua-muted/60 focus:border-aqua-cyan focus:outline-none"
                 />
               </div>
