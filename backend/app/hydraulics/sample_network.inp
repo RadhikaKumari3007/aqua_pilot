@@ -1,0 +1,86 @@
+[TITLE]
+AquaPilot Sample Urban Water Network (Simulated Foundation Model)
+;FACILITY FAC-HOSP | District General Hospital | Hospital | J-106 | 18.0
+;FACILITY FAC-CLIN | Central Medical Clinic | Medical Clinic | J-104 | 16.0
+
+[JUNCTIONS]
+;ID              Elev   Demand  Pattern
+J-101            16.0   5.5     ; North Supply Header
+J-102            17.0   6.0     ; Upper Loop Junction
+J-103            15.5   7.0     ; West Trunk Junction
+J-104            16.0   8.5     ; Central Medical Clinic Node
+J-105            14.5   6.5     ; South Sector Manifold
+J-106            16.5   11.0    ; District General Hospital Node
+J-107            15.0   6.0     ; East Interconnect Node
+J-108            14.0   5.0     ; South Dead-End Spur
+JV-101           16.2   0.0     ; Valve Chamber V-101
+JV-102           16.8   0.0     ; Valve Chamber V-102
+JV-103           15.8   0.0     ; Valve Chamber V-103
+JV-104           16.1   0.0     ; Valve Chamber V-104 (Hospital Feed Start)
+JV-105           14.4   0.0     ; Valve Chamber V-105 (South Spur)
+JV-106           15.2   0.0     ; Valve Chamber V-106 (East Reservoir)
+JV-107           16.3   0.0     ; Valve Chamber V-107 (Hospital Feed End)
+
+[RESERVOIRS]
+;ID              Head    Pattern
+R-01             58.0    ; North Ridge Main Reservoir
+R-02             54.0    ; East Balancing Source Tank
+
+[TANKS]
+;ID              Elevation  InitLevel  MinLevel  MaxLevel  Diameter  MinVol
+
+[PIPES]
+;ID      Node1   Node2   Length  Diameter  Roughness  MinorLoss  Status
+P-101    R-01    J-101   420     350       125        0          Open
+P-102    JV-101  J-102   480     300       120        0          Open
+P-103    J-101   J-103   460     250       115        0          Open
+P-104    JV-102  J-104   440     250       115        0          Open
+P-105    JV-103  J-104   420     200       110        0          Open
+P-106    J-104   J-105   460     200       110        0          Open
+P-107    JV-104  JV-107  450     225       115        0          Open
+P-108    JV-105  J-108   380     150       105        0          Open
+P-109    JV-106  J-107   400     250       120        0          Open
+
+[PUMPS]
+;ID      Node1   Node2   Parameters
+
+[VALVES]
+;ID          Node1   Node2   Diameter  Type  Setting  MinorLoss
+V-101        J-101   JV-101  300       TCV   0        0.2
+V-102        J-102   JV-102  250       TCV   0        0.2
+V-103        J-103   JV-103  200       TCV   0        0.2
+V-104        J-104   JV-104  225       TCV   0        0.2
+V-105        J-105   JV-105  150       TCV   0        0.2
+V-106        R-02    JV-106  250       TCV   0        0.2
+V-107        JV-107  J-106   225       TCV   0        0.2
+V-BYPASS-1   J-107   J-106   200       TCV   0        0.3
+
+[STATUS]
+;ID          Status/Setting
+V-BYPASS-1   Closed
+
+[OPTIONS]
+Units        LPS
+Headloss     H-W
+
+[COORDINATES]
+;Node            X-Coord     Y-Coord
+R-01             76.6310     12.3180
+R-02             76.6610     12.3160
+J-101            76.6365     12.3165
+JV-101           76.6400     12.3160
+J-102            76.6445     12.3155
+JV-102           76.6455     12.3125
+J-103            76.6375     12.3100
+JV-103           76.6415     12.3098
+J-104            76.6460     12.3095
+JV-104           76.6485     12.3088
+JV-107           76.6515     12.3080
+J-106            76.6540     12.3075
+J-105            76.6450     12.3040
+JV-105           76.6455     12.3015
+J-108            76.6465     12.2975
+JV-106           76.6585     12.3130
+J-107            76.6565     12.3105
+
+[END]

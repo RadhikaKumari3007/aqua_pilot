@@ -1,0 +1,29 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "valve_id": "V-TEST-01",
+        "status": "Open",
+        "diameter_mm": 300
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [76.6418, 12.3000]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "valve_id": "V-TEST-02",
+        "status": "Closed",
+        "diameter_mm": 250
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [76.6435, 12.3015]
+      }
+    }
+  ]
+}

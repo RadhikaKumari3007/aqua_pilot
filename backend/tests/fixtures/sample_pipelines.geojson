@@ -1,0 +1,44 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "pipe_id": "TEST-P1",
+        "start_node": "J-10",
+        "end_node": "J-20",
+        "diameter_mm": 300,
+        "material": "Ductile Iron"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[76.6400, 12.3000], [76.6435, 12.3000]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "pipe_id": "TEST-P2",
+        "start_node": "J-20",
+        "end_node": "J-30",
+        "diameter_mm": 250,
+        "material": "HDPE"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[76.6435, 12.3000], [76.6435, 12.3030]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "pipe_id": "TEST-P3",
+        "diameter_mm": 200
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[76.643505, 12.303002], [76.6465, 12.3030]]
+      }
+    }
+  ]
+}
