@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
@@ -8,11 +8,105 @@ import {
   Loader2,
   Lock,
   ShieldCheck,
+  UserPlus,
 } from "lucide-react";
-import { authorityApi } from "@/services/authorityApi";
+import {
+  authorityApi,
+  type EngineerSpecialisation,
+} from "@/services/authorityApi";
 import { engineerApi } from "@/services/engineerApi";
 
 type StaffRole = "authority" | "engineer";
+
+const SAVED_AUTH_CREDS_KEY = "aquapilot_saved_auth_creds";
+const SAVED_ENG_CREDS_KEY = "aquapilot_saved_eng_creds";
+
+const SPECIALISATIONS: EngineerSpecialisation[] = [
+  "Pipeline Repair",
+  "Valve Operations",
+  "Leakage Inspection",
+  "Electrical and Pump Maintenance",
+  "General Maintenance",
+];
+
+interface DemoAuthorityOption {
+  id: string;
+  label: string;
+  username: string;
+  password: string;
+}
+
+interface DemoEngineerOption {
+  id: string;
+  label: string;
+  fullName: string;
+  password: string;
+  contact: string;
+  specialisation: EngineerSpecialisation;
+  zone: string;
+}
+
+const DEMO_AUTHORITY_PROFILES: DemoAuthorityOption[] = [
+  {
+    id: "auth-commissioner",
+    label: "Municipal Water Commissioner (authority)",
+    username: "authority",
+    password: "aquapilot-auth",
+  },
+  {
+    id: "auth-supervisor",
+    label: "Chief Network Supervisor (authority)",
+    username: "authority",
+    password: "aquapilot-auth",
+  },
+  {
+    id: "auth-duty",
+    label: "Emergency Duty Controller (authority)",
+    username: "authority",
+    password: "aquapilot-auth",
+  },
+];
+
+const DEMO_ENGINEER_PROFILES: DemoEngineerOption[] = [
+  {
+    id: "eng-radhika",
+    label: "Radhika — Pipeline Repair (Central Zone)",
+    fullName: "radhika",
+    password: "aquapilot-eng",
+    contact: "9845000001",
+    specialisation: "Pipeline Repair",
+    zone: "Central Zone",
+  },
+  {
+    id: "eng-santhoshini",
+    label: "Santhoshini — Valve Operations (North Zone)",
+    fullName: "santhoshini",
+    password: "aquapilot-eng",
+    contact: "9845000002",
+    specialisation: "Valve Operations",
+    zone: "North Zone",
+  },
+  {
+    id: "eng-arjun",
+    label: "Arjun — Leakage Inspection (South Zone)",
+    fullName: "arjun",
+    password: "aquapilot-eng",
+    contact: "9845000003",
+    specialisation: "Leakage Inspection",
+    zone: "South Zone",
+  },
+];
+
+function readSavedCreds(key: string): { id: string; pw: string } {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return { id: "", pw: "" };
+    const parsed = JSON.parse(raw) as { id?: string; pw?: string };
+    return { id: parsed.id ?? "", pw: parsed.pw ?? "" };
+  } catch {
+    return { id: "", pw: "" };
+  }
+}
 
 export default function StaffPortalPage() {
   const navigate = useNavigate();
@@ -23,19 +117,50 @@ export default function StaffPortalPage() {
 
   const [selectedRole, setSelectedRole] = useState<StaffRole | null>(initialRole);
 
-  // Authority login fields
-  const [authUsername, setAuthUsername] = useState("");
-  const [authPassword, setAuthPassword] = useState("");
+  // Saved Authority credentials
+  const initialAuth = readSavedCreds(SAVED_AUTH_CREDS_KEY);
+  const [selectedDemoAuth, setSelectedDemoAuth] = useState("");
+  const [authUsername, setAuthUsername] = useState(initialAuth.id);
+  const [authPassword, setAuthPassword] = useState(initialAuth.pw);
 
-  // Engineer login fields
-  const [engineerId, setEngineerId] = useState("");
-  const [engineerPassword, setEngineerPassword] = useState("");
+  // Saved Engineer credentials & registration mode
+  const initialEng = readSavedCreds(SAVED_ENG_CREDS_KEY);
+  const [selectedDemoEng, setSelectedDemoEng] = useState("");
+  const [engMode, setEngMode] = useState<"login" | "register">("login");
+  const [engineerNameOrId, setEngineerNameOrId] = useState(initialEng.id);
+  const [engineerPassword, setEngineerPassword] = useState(initialEng.pw);
+  const [regContact, setRegContact] = useState("");
+  const [regSpec, setRegSpec] = useState<EngineerSpecialisation>("Pipeline Repair");
+  const [regZone, setRegZone] = useState("Central Zone");
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const existingAuthority = authorityApi.getStoredSession();
   const existingEngineer = engineerApi.getStoredSession();
+
+  // Persist credentials cleanly in localStorage as typed
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        SAVED_AUTH_CREDS_KEY,
+        JSON.stringify({ id: authUsername, pw: authPassword }),
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [authUsername, authPassword]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        SAVED_ENG_CREDS_KEY,
+        JSON.stringify({ id: engineerNameOrId, pw: engineerPassword }),
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [engineerNameOrId, engineerPassword]);
 
   const handleSelectRole = (role: StaffRole) => {
     setSelectedRole(role);
@@ -68,13 +193,44 @@ export default function StaffPortalPage() {
   const handleEngineerSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    if (!engineerId.trim() || !engineerPassword) {
-      setErrorMsg("Enter both your Engineer ID and password.");
+    const cleanName = engineerNameOrId.trim();
+    if (!cleanName || !engineerPassword) {
+      setErrorMsg("Enter both your Engineer Name / ID and password.");
       return;
     }
+
     setLoading(true);
     try {
-      await engineerApi.login(engineerId.trim(), engineerPassword);
+      if (engMode === "register") {
+        await engineerApi.register({
+          full_name: cleanName,
+          contact_number: regContact.trim() || "0000000000",
+          specialisation: regSpec,
+          working_zone: regZone.trim() || "Central Zone",
+          availability: "Available",
+          password: engineerPassword,
+        });
+      } else {
+        try {
+          await engineerApi.login(cleanName, engineerPassword);
+        } catch (loginErr) {
+          // If user chose one of the built-in 3 demo engineers on a fresh DB, register them automatically so Authority can assign and notify them.
+          const demoProfile = DEMO_ENGINEER_PROFILES.find(
+            (p) =>
+              p.fullName.toLowerCase() === cleanName.toLowerCase() &&
+              p.password === engineerPassword,
+          );
+          if (!demoProfile) throw loginErr;
+          await engineerApi.register({
+            full_name: demoProfile.fullName,
+            contact_number: demoProfile.contact,
+            specialisation: demoProfile.specialisation,
+            working_zone: demoProfile.zone,
+            availability: "Available",
+            password: demoProfile.password,
+          });
+        }
+      }
       navigate("/engineer", { replace: true });
     } catch (err) {
       setErrorMsg(
@@ -126,7 +282,7 @@ export default function StaffPortalPage() {
                   to="/engineer"
                   className="inline-flex items-center gap-1.5 rounded border border-aqua-cyan/50 bg-aqua-deep px-3 py-1.5 font-mono text-[11px] font-semibold text-aqua-cyan hover:border-aqua-cyan"
                 >
-                  Continue as Engineer ({existingEngineer.engineerId})
+                  Continue as Engineer ({existingEngineer.name})
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               )}
@@ -183,7 +339,7 @@ export default function StaffPortalPage() {
           </div>
         </div>
 
-        {/* Role Login Forms */}
+        {/* Authority Login Form */}
         {selectedRole === "authority" && (
           <div className="mt-5 border-t border-aqua-line/80 pt-5">
             <h2 className="text-base font-bold text-aqua-ink">Authority Login</h2>
@@ -193,6 +349,39 @@ export default function StaffPortalPage() {
             >
               <div>
                 <label
+                  htmlFor="authority-demo-select"
+                  className="mb-1.5 block text-xs font-semibold text-aqua-cyan"
+                >
+                  Quick Demo Profile (auto-fills credentials)
+                </label>
+                <select
+                  id="authority-demo-select"
+                  value={selectedDemoAuth}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedDemoAuth(val);
+                    const profile = DEMO_AUTHORITY_PROFILES.find(
+                      (p) => p.id === val,
+                    );
+                    if (profile) {
+                      setAuthUsername(profile.username);
+                      setAuthPassword(profile.password);
+                      setErrorMsg(null);
+                    }
+                  }}
+                  className="h-10 w-full rounded-md border border-aqua-cyan/40 bg-aqua-deep px-3 text-xs text-aqua-ink focus:border-aqua-cyan focus:outline-none"
+                >
+                  <option value="">-- Choose a demo municipal profile --</option>
+                  {DEMO_AUTHORITY_PROFILES.map((profile) => (
+                    <option key={profile.id} value={profile.id}>
+                      {profile.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
                   htmlFor="authority-username"
                   className="mb-1.5 block text-xs font-semibold text-aqua-ink"
                 >
@@ -200,6 +389,7 @@ export default function StaffPortalPage() {
                 </label>
                 <input
                   id="authority-username"
+                  name="authority_username"
                   type="text"
                   autoComplete="username"
                   value={authUsername}
@@ -218,6 +408,7 @@ export default function StaffPortalPage() {
                 </label>
                 <input
                   id="authority-password"
+                  name="authority_password"
                   type="password"
                   autoComplete="current-password"
                   value={authPassword}
@@ -255,50 +446,168 @@ export default function StaffPortalPage() {
 
             <div className="mt-4 rounded-md border border-aqua-line/80 bg-aqua-deep/70 p-3 text-[11px] text-aqua-muted">
               <p className="font-mono text-[10px] uppercase text-aqua-cyan">
-                Prototype Credentials
+                Credentials Saved Automatically
               </p>
               <p className="mt-1">
-                Username:{" "}
-                <code className="font-mono text-aqua-ink">authority</code> ·
-                Password:{" "}
-                <code className="font-mono text-aqua-ink">aquapilot-auth</code>
+                Default: <code className="font-mono text-aqua-ink">authority</code>{" "}
+                / <code className="font-mono text-aqua-ink">aquapilot-auth</code>
               </p>
             </div>
           </div>
         )}
 
+        {/* Engineer Login / Registration Form */}
         {selectedRole === "engineer" && (
           <div className="mt-5 border-t border-aqua-line/80 pt-5">
-            <h2 className="text-base font-bold text-aqua-ink">Engineer Login</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-aqua-ink">Engineer Login</h2>
+              <div className="flex rounded-md border border-aqua-line bg-aqua-deep p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEngMode("login");
+                    setErrorMsg(null);
+                  }}
+                  className={`rounded px-2.5 py-1 font-mono ${
+                    engMode === "login"
+                      ? "bg-aqua-cyan/20 text-aqua-cyan"
+                      : "text-aqua-muted"
+                  }`}
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEngMode("register");
+                    setErrorMsg(null);
+                  }}
+                  className={`rounded px-2.5 py-1 font-mono ${
+                    engMode === "register"
+                      ? "bg-aqua-cyan/20 text-aqua-cyan"
+                      : "text-aqua-muted"
+                  }`}
+                >
+                  Register Engineer
+                </button>
+              </div>
+            </div>
+
             <form
               onSubmit={(e) => void handleEngineerSubmit(e)}
-              className="mt-4 space-y-4"
+              className="mt-4 space-y-3.5"
             >
+              {engMode === "login" && (
+                <div>
+                  <label
+                    htmlFor="engineer-demo-select"
+                    className="mb-1.5 block text-xs font-semibold text-aqua-cyan"
+                  >
+                    Quick Demo Engineer (auto-fills password)
+                  </label>
+                  <select
+                    id="engineer-demo-select"
+                    value={selectedDemoEng}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSelectedDemoEng(val);
+                      const profile = DEMO_ENGINEER_PROFILES.find(
+                        (p) => p.id === val,
+                      );
+                      if (profile) {
+                        setEngineerNameOrId(profile.fullName);
+                        setEngineerPassword(profile.password);
+                        setErrorMsg(null);
+                      }
+                    }}
+                    className="h-10 w-full rounded-md border border-aqua-cyan/40 bg-aqua-deep px-3 text-xs text-aqua-ink focus:border-aqua-cyan focus:outline-none"
+                  >
+                    <option value="">-- Choose a demo field engineer --</option>
+                    {DEMO_ENGINEER_PROFILES.map((profile) => (
+                      <option key={profile.id} value={profile.id}>
+                        {profile.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label
                   htmlFor="engineer-id-input"
                   className="mb-1.5 block text-xs font-semibold text-aqua-ink"
                 >
-                  Engineer ID (or Registered Name)
+                  {engMode === "register"
+                    ? "Engineer Full Name *"
+                    : "Engineer Name or ID *"}
                 </label>
                 <input
                   id="engineer-id-input"
                   name="engineer_id"
                   type="text"
                   autoComplete="off"
-                  value={engineerId}
-                  onChange={(e) => setEngineerId(e.target.value)}
-                  placeholder="e.g. ENG-0001 or full name"
-                  className="h-10 w-full rounded-md border border-aqua-line bg-aqua-deep px-3 font-mono text-sm text-aqua-ink placeholder:text-aqua-muted/60 focus:border-aqua-cyan focus:outline-none"
+                  value={engineerNameOrId}
+                  onChange={(e) => setEngineerNameOrId(e.target.value)}
+                  placeholder="e.g. radhika or ENG-0001"
+                  className="h-10 w-full rounded-md border border-aqua-line bg-aqua-deep px-3 text-sm text-aqua-ink placeholder:text-aqua-muted/60 focus:border-aqua-cyan focus:outline-none"
                 />
               </div>
+
+              {engMode === "register" && (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-aqua-ink">
+                        Contact Number
+                      </label>
+                      <input
+                        type="text"
+                        value={regContact}
+                        onChange={(e) => setRegContact(e.target.value)}
+                        placeholder="Phone number"
+                        className="h-9 w-full rounded-md border border-aqua-line bg-aqua-deep px-3 text-xs text-aqua-ink focus:border-aqua-cyan focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-aqua-ink">
+                        Working Zone
+                      </label>
+                      <input
+                        type="text"
+                        value={regZone}
+                        onChange={(e) => setRegZone(e.target.value)}
+                        placeholder="e.g. Central Zone"
+                        className="h-9 w-full rounded-md border border-aqua-line bg-aqua-deep px-3 text-xs text-aqua-ink focus:border-aqua-cyan focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-aqua-ink">
+                      Specialisation
+                    </label>
+                    <select
+                      value={regSpec}
+                      onChange={(e) =>
+                        setRegSpec(e.target.value as EngineerSpecialisation)
+                      }
+                      className="h-9 w-full rounded-md border border-aqua-line bg-aqua-deep px-2.5 text-xs text-aqua-ink focus:border-aqua-cyan focus:outline-none"
+                    >
+                      {SPECIALISATIONS.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </>
+              )}
 
               <div>
                 <label
                   htmlFor="engineer-password-input"
                   className="mb-1.5 block text-xs font-semibold text-aqua-ink"
                 >
-                  Password
+                  Password *
                 </label>
                 <input
                   id="engineer-password-input"
@@ -329,24 +638,32 @@ export default function StaffPortalPage() {
               >
                 {loading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
+                ) : engMode === "register" ? (
+                  <UserPlus className="h-4 w-4" />
                 ) : (
                   <HardHat className="h-4 w-4" />
                 )}
                 <span>
-                  {loading ? "Signing In..." : "Sign In to Engineer Dashboard"}
+                  {loading
+                    ? "Submitting..."
+                    : engMode === "register"
+                      ? "Register & Enter Engineer Dashboard"
+                      : "Sign In to Engineer Dashboard"}
                 </span>
               </button>
             </form>
 
             <div className="mt-4 rounded-md border border-aqua-line/80 bg-aqua-deep/70 p-3 text-[11px] text-aqua-muted">
               <p className="font-mono text-[10px] uppercase text-aqua-cyan">
-                Engineer Credentials
+                Credentials Saved Automatically
               </p>
               <p className="mt-1">
-                Use the Engineer ID (e.g.{" "}
-                <code className="font-mono text-aqua-ink">ENG-0001</code>)
-                created by the authority. Default password:{" "}
-                <code className="font-mono text-aqua-ink">aquapilot-eng</code>
+                Sign in with your registered name (e.g.{" "}
+                <code className="font-mono text-aqua-ink">radhika</code>) or ID
+                (e.g. <code className="font-mono text-aqua-ink">ENG-0001</code>).
+                New engineers appear immediately in Authority Assignment. Default
+                password:{" "}
+                <code className="font-mono text-aqua-ink">aquapilot-eng</code>.
               </p>
             </div>
           </div>

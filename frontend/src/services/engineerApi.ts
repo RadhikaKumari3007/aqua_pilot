@@ -1,7 +1,9 @@
 import { API_BASE_URL } from "@/config/env";
 import type {
   BlockerReason,
+  EngineerAvailability,
   EngineerRecord,
+  EngineerSpecialisation,
   IdentifiedIssueType,
   PhotoCategory,
   WorkOrderBlockerRecord,
@@ -39,7 +41,7 @@ export interface EngineerDashboardSummary {
 
 export interface EngineerNotification {
   notification_id: string;
-  event_type: "WORK_ORDER_REWORK_REQUESTED";
+  event_type: "WORK_ORDER_ASSIGNED" | "WORK_ORDER_REWORK_REQUESTED";
   work_order_id: string;
   complaint_tracking_id: string;
   title: string;
@@ -129,6 +131,31 @@ export const engineerApi = {
     if (!res.ok) {
       throw new Error(
         await readError(res, `Login failed (HTTP ${res.status}).`),
+      );
+    }
+    const session = (await res.json()) as EngineerSessionResponse;
+    sessionStorage.setItem(ENG_TOKEN_KEY, session.access_token);
+    sessionStorage.setItem(ENG_ID_KEY, session.engineer.engineer_id);
+    sessionStorage.setItem(ENG_USER_KEY, session.engineer.full_name);
+    return session;
+  },
+
+  async register(payload: {
+    full_name: string;
+    contact_number: string;
+    specialisation: EngineerSpecialisation;
+    working_zone: string;
+    availability?: EngineerAvailability;
+    password?: string;
+  }): Promise<EngineerSessionResponse> {
+    const res = await fetch(`${API_BASE_URL}/api/engineer/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      throw new Error(
+        await readError(res, `Registration failed (HTTP ${res.status}).`),
       );
     }
     const session = (await res.json()) as EngineerSessionResponse;

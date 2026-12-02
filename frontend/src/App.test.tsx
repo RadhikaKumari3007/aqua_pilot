@@ -77,7 +77,7 @@ describe("AquaPilot Phase 1 Frontend", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders Water Network Command Centre and live backend health status", async () => {
+  it("renders Water Network Overview with 4 KPIs, Needs Your Attention, and live backend status", async () => {
     mockHealthOk();
 
     render(
@@ -87,9 +87,18 @@ describe("AquaPilot Phase 1 Frontend", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: "Water Network Command Centre" }),
+      screen.getByRole("heading", { name: "Water Network Overview" }),
     ).toBeInTheDocument();
     expect(screen.getAllByText(/DEMO ENVIRONMENT/i).length).toBeGreaterThan(0);
+    expect(screen.getByText("Active Incidents")).toBeInTheDocument();
+    expect(screen.getByText("Suspected Bursts")).toBeInTheDocument();
+    expect(screen.getByText("Open Engineer Work Orders")).toBeInTheDocument();
+    expect(screen.getByText("Network Health")).toBeInTheDocument();
+    expect(screen.getByText("Needs Your Attention")).toBeInTheDocument();
+    expect(screen.getByText("Quick Actions")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Work Orders & Repairs/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Engineer Management/i })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Open alert notifications")).not.toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText(/API Connected · v0\.1\.0/i)).toBeInTheDocument();
@@ -141,7 +150,7 @@ describe("AquaPilot Phase 1 Frontend", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getAllByRole("link", { name: "Decision Arena" })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: /Compare Response Strategies/i })[0]);
 
     expect(
       screen.getByRole("heading", { name: "Decision Arena" }),
@@ -633,9 +642,11 @@ describe("AquaPilot Phase 1 Frontend", () => {
         </MemoryRouter>,
       );
       expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
-      await waitFor(() => {
-        expect(screen.getByText(/API Connected · v0\.1\.0/i)).toBeInTheDocument();
-      });
+      if (!item.to.startsWith("/authority")) {
+        await waitFor(() => {
+          expect(screen.getByText(/API Connected · v0\.1\.0/i)).toBeInTheDocument();
+        });
+      }
       unmount();
     }
   }, 15000);
@@ -1340,7 +1351,8 @@ describe("AquaPilot Phase 1 Frontend", () => {
       screen.getByRole("img", { name: /Interactive EPANET Water Network Map/i }),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Simulate Failure" }));
+    fireEvent.click(screen.getByRole("tab", { name: /Simulation View/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Simulate Failure" }));
 
     expect(
       await screen.findByText(/Recommended Advisory Strategy/i),
@@ -1420,20 +1432,24 @@ describe("AquaPilot Phase 1 Frontend", () => {
       screen.getByRole("heading", { name: /Municipal & Field Operations Access/i }),
     ).toBeInTheDocument();
 
-    // Selecting Field Engineer displays Engineer Login form
+    // Selecting Field Engineer displays Engineer Login form & quick demo dropdown auto-fills credentials
     fireEvent.click(screen.getByRole("button", { name: /Field Engineer/i }));
     expect(screen.getByRole("heading", { name: "Engineer Login" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Quick Demo Engineer/i), {
+      target: { value: "eng-radhika" },
+    });
+    expect(screen.getByLabelText(/Engineer Name or ID/i)).toHaveValue("radhika");
+    expect(screen.getByLabelText(/^Password/i)).toHaveValue("aquapilot-eng");
 
-    // Selecting Authority displays Authority Login form & authenticates to /authority
+    // Selecting Authority displays Authority Login form, auto-fills demo profile & authenticates to /authority
     fireEvent.click(screen.getByRole("button", { name: /^Authority/i }));
     expect(screen.getByRole("heading", { name: "Authority Login" })).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText(/Username/i), {
-      target: { value: "authority" },
+    fireEvent.change(screen.getByLabelText(/Quick Demo Profile/i), {
+      target: { value: "auth-commissioner" },
     });
-    fireEvent.change(screen.getByLabelText(/Password/i), {
-      target: { value: "aquapilot-auth" },
-    });
+    expect(screen.getByLabelText(/Username/i)).toHaveValue("authority");
+    expect(screen.getByLabelText(/^Password/i)).toHaveValue("aquapilot-auth");
     fireEvent.click(
       screen.getByRole("button", { name: /Sign In to Authority Dashboard/i }),
     );
@@ -1457,6 +1473,9 @@ describe("AquaPilot Phase 1 Frontend", () => {
     expect(
       screen.getByRole("heading", { name: "Report a Water Issue" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: /Report an Issue/i }),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Authority Login/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Engineer Login/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Internal Staff Portal/i)).not.toBeInTheDocument();
@@ -1465,5 +1484,116 @@ describe("AquaPilot Phase 1 Frontend", () => {
     expect(
       await screen.findByRole("heading", { name: "Track Your Complaint" }),
     ).toBeInTheDocument();
+  });
+
+  it("renders Engineer Sidebar items and Notifications tab on /engineer", async () => {
+    sessionStorage.setItem("aquapilot_engineer_token", "fake-eng-jwt");
+    sessionStorage.setItem("aquapilot_engineer_id", "ENG-0001");
+    sessionStorage.setItem("aquapilot_engineer_name", "radhika");
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.endsWith("/api/engineer/dashboard")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              engineer: {
+                engineer_id: "ENG-0001",
+                full_name: "radhika",
+                contact_number: "9845000001",
+                specialisation: "Pipeline Repair",
+                working_zone: "Central Zone",
+                availability: "Assigned",
+                is_active: true,
+                active_workload: 1,
+                created_at_utc: "2026-12-01T00:00:00Z",
+                updated_at_utc: "2026-12-01T00:00:00Z",
+              },
+              summary: {
+                total_assigned: 1,
+                pending_acceptance: 1,
+                accepted: 0,
+                in_progress: 0,
+                completed_awaiting_verification: 0,
+              },
+              work_orders: [],
+              notifications: [
+                {
+                  notification_id: "NTF-1",
+                  event_type: "WORK_ORDER_ASSIGNED",
+                  work_order_id: "WO-2026-0099",
+                  complaint_tracking_id: "AQP-990011",
+                  title: "New Work Order Assigned",
+                  message: "Assigned WO-2026-0099 for Central Zone leak.",
+                  is_read: false,
+                  created_at_utc: "2026-12-01T10:00:00Z",
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            status: "ok",
+            service: "aquapilot-backend",
+            version: "0.1.0",
+            environment: "development",
+            timestamp_utc: "2026-12-01T05:30:00Z",
+            simulation_engine_ready: false,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/engineer?tab=notifications"]}>
+        <AppRoutes />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("link", { name: "My Dashboard" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "My Work Orders" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Network" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "Notifications" })).toBeInTheDocument();
+
+    expect(
+      await screen.findByText(/Engineer Notification Inbox/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/New Work Order Assigned/i),
+    ).toBeInTheDocument();
+    sessionStorage.clear();
+  });
+
+  it("renders Network Map View (OSM, city selector, layer toggles, portal links) and Monitoring View (virtual stream, CSV, dual graphs, table)", async () => {
+    mockHealthOk();
+
+    render(
+      <MemoryRouter initialEntries={["/network"]}>
+        <AppRoutes />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByLabelText(/Select city or locality/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pumps" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reservoirs" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Staff Portal \(\/portal\)/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /Monitoring View/i }));
+    expect(
+      await screen.findByText(/0 Physical SCADA \/ IoT Sensors Connected/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Pressure Time-Series \(m\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Flow Time-Series \(L\/s\)/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Start Virtual Stream/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Upload Readings CSV/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Load Sample Demo Data/i })).toBeInTheDocument();
+    expect(screen.getByText("Data Quality")).toBeInTheDocument();
   });
 });

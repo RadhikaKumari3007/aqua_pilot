@@ -332,10 +332,10 @@ class PublicComplaintTrackingResponse(BaseModel):
 
 
 class EngineerNotification(BaseModel):
-    """In-app notification stored for an assigned engineer (e.g. rework requests)."""
+    """In-app notification stored for an assigned engineer (assignments & rework requests)."""
 
     notification_id: str
-    event_type: Literal["WORK_ORDER_REWORK_REQUESTED"]
+    event_type: Literal["WORK_ORDER_ASSIGNED", "WORK_ORDER_REWORK_REQUESTED"]
     work_order_id: str
     complaint_tracking_id: str
     title: str

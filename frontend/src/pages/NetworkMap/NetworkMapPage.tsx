@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Database, Eye, Search } from "lucide-react";
+import { Activity, Database, Eye, Globe2, Network as NetworkIcon, Search } from "lucide-react";
 import PageHeader from "@/components/aqua/PageHeader";
 import Panel from "@/components/aqua/Panel";
 import StatusPill from "@/components/aqua/StatusPill";
 import AssetDetailsPanel from "@/components/network/AssetDetailsPanel";
+import GeoNetworkMap from "@/components/network/GeoNetworkMap";
 import ImportedAssetInspector from "@/components/network/ImportedAssetInspector";
 import ImportedNetworkMap, {
   DEFAULT_IMPORTED_LAYERS,
@@ -28,11 +29,14 @@ export default function NetworkMapPage() {
     reservoirs,
     pumps,
     sensors,
+    facilities,
     importedDatasets,
     activeImportedBundle,
     activeMapDatasetId,
     selectImportedDataset,
   } = useAquaPilot();
+
+  const [mapDisplayMode, setMapDisplayMode] = useState<"geo" | "schematic">("geo");
 
   const [layers, setLayers] = useState<SchematicLayers>(DEFAULT_LAYERS);
   const [importedLayers, setImportedLayers] = useState<ImportedMapLayers>(
@@ -154,8 +158,15 @@ export default function NetworkMapPage() {
                 : "Demo Zone 01 · 18 Junctions / 29 Pipes / 10 Valves"}
             </StatusPill>
             <Link
-              to="/network-data"
+              to="/network"
               className="inline-flex items-center gap-1.5 rounded-md border border-aqua-cyan/45 bg-aqua-cyan/15 px-3 py-1.5 font-mono text-[11px] font-semibold text-aqua-cyan hover:bg-aqua-cyan/25"
+            >
+              <Activity className="h-3.5 w-3.5" />
+              Hydraulic Simulation
+            </Link>
+            <Link
+              to="/network-data"
+              className="inline-flex items-center gap-1.5 rounded-md border border-aqua-line bg-aqua-panel px-3 py-1.5 font-mono text-[11px] font-medium text-aqua-ink hover:border-aqua-cyan/50 hover:text-aqua-cyan"
             >
               <Database className="h-3.5 w-3.5" />
               Import GIS Data
@@ -211,6 +222,34 @@ export default function NetworkMapPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            {!isImportedView && (
+              <div className="mr-2 flex rounded-md border border-aqua-line bg-aqua-deep p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setMapDisplayMode("geo")}
+                  className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-mono text-[10.5px] transition-colors ${
+                    mapDisplayMode === "geo"
+                      ? "bg-aqua-cyan/20 font-semibold text-aqua-cyan"
+                      : "text-aqua-muted hover:text-aqua-ink"
+                  }`}
+                >
+                  <Globe2 className="h-3 w-3" />
+                  Geo Map
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMapDisplayMode("schematic")}
+                  className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-mono text-[10.5px] transition-colors ${
+                    mapDisplayMode === "schematic"
+                      ? "bg-aqua-cyan/20 font-semibold text-aqua-cyan"
+                      : "text-aqua-muted hover:text-aqua-ink"
+                  }`}
+                >
+                  <NetworkIcon className="h-3 w-3" />
+                  Schematic
+                </button>
+              </div>
+            )}
             <span className="mr-1 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.08em] text-aqua-muted">
               <Eye className="h-3.5 w-3.5" /> Layers:
             </span>
@@ -299,6 +338,20 @@ export default function NetworkMapPage() {
               layers={importedLayers}
               selectedItem={selectedImported}
               onSelectItem={setSelectedImported}
+              heightClassName="h-[520px]"
+            />
+          ) : mapDisplayMode === "geo" ? (
+            <GeoNetworkMap
+              mode="demo"
+              pipelines={layers.pipes ? pipelines : []}
+              junctions={layers.junctions ? junctions : []}
+              reservoirs={reservoirs}
+              valves={layers.valves ? valves : []}
+              facilities={layers.facilities ? facilities : []}
+              selectedAsset={selectedAsset}
+              onSelectAsset={setSelectedAsset}
+              highlightPipeIds={["P-104"]}
+              showLabels={layers.labels}
               heightClassName="h-[520px]"
             />
           ) : (

@@ -958,6 +958,16 @@ class ComplaintStore:
                 public_detail="A municipal field crew has been assigned to investigate the reported issue.",
                 created_at_utc=now_iso,
             )
+            self._insert_engineer_notification(
+                conn,
+                engineer_id=eng_row["engineer_id"],
+                event_type="WORK_ORDER_ASSIGNED",
+                work_order_id=wo_id,
+                complaint_tracking_id=comp_row["tracking_id"],
+                title=f"New Work Order Assigned — {wo_id}",
+                message=f"Assigned {comp_row['issue_type']} at {comp_row['location_text']} ({comp_row['tracking_id']}). Priority: {payload.priority}.",
+                created_at_utc=now_iso,
+            )
 
             conn.commit()
 

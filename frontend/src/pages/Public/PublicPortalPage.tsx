@@ -49,7 +49,7 @@ export default function PublicPortalPage() {
             }`}
           >
             <FileWarning className="h-4 w-4" />
-            <span>Submit Complaint</span>
+            <span>Report an Issue</span>
           </button>
           <button
             type="button"

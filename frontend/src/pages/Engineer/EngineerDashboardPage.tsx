@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   Bell,
@@ -45,6 +45,10 @@ const PRIO_TONE: Record<ComplaintPriority, PillTone> = {
 
 export default function EngineerDashboardPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get("tab");
+  const viewTab: "dashboard" | "work-orders" | "notifications" =
+    rawTab === "work-orders" || rawTab === "notifications" ? rawTab : "dashboard";
   const session = engineerApi.getStoredSession();
   const sessionToken = session?.token ?? null;
 
@@ -100,6 +104,10 @@ export default function EngineerDashboardPage() {
       return;
     }
     void loadDashboard();
+    const timer = window.setInterval(() => {
+      void loadDashboard();
+    }, 8000);
+    return () => window.clearInterval(timer);
   }, [navigate, loadDashboard, sessionToken]);
 
   const selectedWo: WorkOrderRecord | null =
@@ -246,43 +254,88 @@ export default function EngineerDashboardPage() {
           </div>
         )}
 
-        {/* Unread Rework / Authority Notifications for Engineer */}
-        {data?.notifications && data.notifications.some((n) => !n.is_read) && (
-          <div className="space-y-2 rounded-lg border border-aqua-critical/45 bg-aqua-panel p-3.5 text-xs">
-            <div className="flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-aqua-critical">
+        {/* Engineer Section View Switcher */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-aqua-line/70 pb-3">
+          {(
+            [
+              { id: "dashboard", label: "My Dashboard" },
+              {
+                id: "work-orders",
+                label: `My Work Orders (${data?.work_orders.length ?? 0})`,
+              },
+              {
+                id: "notifications",
+                label: `Notifications (${data?.notifications?.filter((n) => !n.is_read).length ?? 0} unread)`,
+              },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() =>
+                setSearchParams(
+                  t.id === "dashboard" ? {} : { tab: t.id },
+                  { replace: true },
+                )
+              }
+              className={cn(
+                "rounded-md border px-3.5 py-2 text-xs font-semibold transition-colors",
+                viewTab === t.id
+                  ? "border-aqua-cyan/45 bg-aqua-cyan/15 text-aqua-cyan"
+                  : "border-aqua-line bg-aqua-panel text-aqua-muted hover:text-aqua-ink",
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Unread Work Order Assignment & Rework Notifications for Engineer */}
+        {viewTab !== "notifications" &&
+          data?.notifications &&
+          data.notifications.some((n) => !n.is_read) && (
+          <div className="space-y-2 rounded-lg border border-aqua-cyan/45 bg-aqua-panel p-3.5 text-xs">
+            <div className="flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-aqua-cyan">
               <Bell className="h-3.5 w-3.5" />
               <span>
-                Authority Rework & Review Alerts (
+                Work Order Notifications (
                 {data.notifications.filter((n) => !n.is_read).length} unread)
               </span>
             </div>
             <div className="space-y-1.5">
               {data.notifications
                 .filter((n) => !n.is_read)
-                .map((n) => (
-                  <div
-                    key={n.notification_id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-aqua-critical/35 bg-aqua-critical/10 px-3 py-2"
-                  >
-                    <div>
-                      <p className="font-semibold text-aqua-ink">{n.title}</p>
-                      <p className="text-aqua-muted">{n.message}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await engineerApi.markNotificationRead(
-                          session.token,
-                          n.notification_id,
-                        );
-                        await loadDashboard();
-                      }}
-                      className="rounded border border-aqua-line bg-aqua-deep px-2.5 py-1 font-mono text-[10px] text-aqua-ink hover:border-aqua-cyan"
+                .map((n) => {
+                  const isRework = n.event_type === "WORK_ORDER_REWORK_REQUESTED";
+                  return (
+                    <div
+                      key={n.notification_id}
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 ${
+                        isRework
+                          ? "border-aqua-critical/40 bg-aqua-critical/10"
+                          : "border-aqua-emerald/40 bg-aqua-emerald/10"
+                      }`}
                     >
-                      Acknowledge
-                    </button>
-                  </div>
-                ))}
+                      <div>
+                        <p className="font-semibold text-aqua-ink">{n.title}</p>
+                        <p className="text-aqua-muted">{n.message}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await engineerApi.markNotificationRead(
+                            session.token,
+                            n.notification_id,
+                          );
+                          await loadDashboard();
+                        }}
+                        className="rounded border border-aqua-line bg-aqua-deep px-2.5 py-1 font-mono text-[10px] text-aqua-ink hover:border-aqua-cyan"
+                      >
+                        Acknowledge
+                      </button>
+                    </div>
+                  );
+                })}
             </div>
           </div>
         )}
@@ -330,7 +383,82 @@ export default function EngineerDashboardPage() {
           ))}
         </div>
 
-        {loading && !data ? (
+        {viewTab === "notifications" ? (
+          <Panel
+            title="Engineer Notification Inbox"
+            subtitle="All work order assignments and rework instructions pushed from municipal authority"
+            actions={<Bell className="h-4 w-4 text-aqua-cyan" />}
+          >
+            {!data?.notifications || data.notifications.length === 0 ? (
+              <EmptyState
+                title="No Notifications Yet"
+                description="When Authority assigns a work order to your account, you will be notified here automatically."
+              />
+            ) : (
+              <div className="space-y-2.5 text-xs">
+                {data.notifications.map((n) => {
+                  const isRework = n.event_type === "WORK_ORDER_REWORK_REQUESTED";
+                  return (
+                    <div
+                      key={n.notification_id}
+                      className={cn(
+                        "flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3.5",
+                        !n.is_read
+                          ? isRework
+                            ? "border-aqua-critical/45 bg-aqua-critical/10"
+                            : "border-aqua-cyan/45 bg-aqua-cyan/10"
+                          : "border-aqua-line/70 bg-aqua-deep/50 opacity-80",
+                      )}
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <StatusPill tone={!n.is_read ? "warning" : "neutral"}>
+                            {!n.is_read ? "Unread" : "Acknowledged"}
+                          </StatusPill>
+                          <span className="font-mono text-[11px] text-aqua-cyan">
+                            {n.work_order_id} · {n.complaint_tracking_id}
+                          </span>
+                          <span className="font-mono text-[10px] text-aqua-muted">
+                            {new Date(n.created_at_utc).toLocaleString()}
+                          </span>
+                        </div>
+                        <p className="font-semibold text-aqua-ink">{n.title}</p>
+                        <p className="text-aqua-muted">{n.message}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedWoId(n.work_order_id);
+                            setSearchParams({ tab: "work-orders" }, { replace: true });
+                          }}
+                          className="rounded border border-aqua-cyan/40 bg-aqua-cyan/15 px-3 py-1.5 font-mono text-[11px] font-semibold text-aqua-cyan hover:bg-aqua-cyan/25"
+                        >
+                          Open Work Order
+                        </button>
+                        {!n.is_read && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await engineerApi.markNotificationRead(
+                                session.token,
+                                n.notification_id,
+                              );
+                              await loadDashboard();
+                            }}
+                            className="rounded border border-aqua-line bg-aqua-deep px-3 py-1.5 font-mono text-[11px] text-aqua-ink hover:border-aqua-cyan"
+                          >
+                            Acknowledge
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Panel>
+        ) : loading && !data ? (
           <LoadingState label="Loading your assigned work orders..." />
         ) : !data || data.work_orders.length === 0 ? (
           <EmptyState

@@ -38,13 +38,13 @@ export function AppRoutes() {
           path="/authority/login"
           element={<Navigate to="/portal?role=authority" replace />}
         />
-        <Route path="/authority" element={<AuthorityDashboardPage />} />
         <Route
           path="/engineer/login"
           element={<Navigate to="/portal?role=engineer" replace />}
         />
-        <Route path="/engineer" element={<EngineerDashboardPage />} />
         <Route element={<AppShell backendStatus={backendStatus} />}>
+          <Route path="/authority" element={<AuthorityDashboardPage />} />
+          <Route path="/engineer" element={<EngineerDashboardPage />} />
           <Route path="/" element={<OverviewPage backendStatus={backendStatus} />} />
           <Route path="/network" element={<NetworkIntelligencePage />} />
           <Route path="/network-map" element={<NetworkMapPage />} />

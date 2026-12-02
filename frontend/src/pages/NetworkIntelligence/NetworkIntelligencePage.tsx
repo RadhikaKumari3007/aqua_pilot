@@ -1,17 +1,23 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Activity,
   AlertTriangle,
   Building2,
   CheckCircle2,
+  Eye,
   FileWarning,
+  Gauge,
+  GitCompare,
+  Globe2,
   Info,
   Lock,
   MapPin,
   Network,
   Play,
+  Radar,
   ShieldAlert,
+  ShieldCheck,
   Upload,
   X,
   XCircle,
@@ -19,11 +25,20 @@ import {
 import PageHeader from "@/components/aqua/PageHeader";
 import Panel from "@/components/aqua/Panel";
 import StatusPill from "@/components/aqua/StatusPill";
+import AssetDetailsPanel from "@/components/network/AssetDetailsPanel";
+import GeoNetworkMap, {
+  DEFAULT_GEO_LAYERS,
+  GEO_LOCALITIES,
+  type GeoMapLayerVisibility,
+} from "@/components/network/GeoNetworkMap";
 import HydraulicNetworkMap, {
   type SelectedNetworkElement,
 } from "@/components/network/HydraulicNetworkMap";
+import NetworkMonitoringPanel from "@/components/network/NetworkMonitoringPanel";
+import NetworkSchematic, { type SelectedAsset } from "@/components/network/NetworkSchematic";
 import ProvenanceBadge from "@/components/ui/ProvenanceBadge";
 import { LoadingState } from "@/components/ui/StateViews";
+import { useAquaPilot } from "@/context/AquaPilotContext";
 import { authorityApi } from "@/services/authorityApi";
 import {
   networkIntelligenceApi,
@@ -36,8 +51,25 @@ import {
 type ScenarioKey = "baseline" | "scenario_a" | "scenario_b" | "scenario_c";
 
 export default function NetworkIntelligencePage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialComplaintId = searchParams.get("complaint") ?? "";
+  const rawView = searchParams.get("view");
+  const activeNetworkView: "map" | "monitoring" | "simulation" =
+    rawView === "simulation"
+      ? "simulation"
+      : rawView === "monitoring"
+        ? "monitoring"
+        : "map";
+  const [geoOrSchematic, setGeoOrSchematic] = useState<"geo" | "schematic">("geo");
+  const [selectedLocalityId, setSelectedLocalityId] = useState<string>("mysuru-central");
+  const [mapSource, setMapSource] = useState<"demo" | "epanet">("demo");
+  const [geoLayers, setGeoLayers] = useState<GeoMapLayerVisibility>(DEFAULT_GEO_LAYERS);
+  const [monitoringNodeFilter, setMonitoringNodeFilter] = useState<string | null>(null);
+  const { pipelines, junctions, reservoirs, valves, pumps, facilities } = useAquaPilot();
+  const [demoSelectedAsset, setDemoSelectedAsset] = useState<SelectedAsset | null>({
+    kind: "pipe",
+    id: "P-104",
+  });
 
   const [overview, setOverview] = useState<NetworkOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -202,6 +234,7 @@ export default function NetworkIntelligencePage() {
       setUploadModalOpen(false);
       setInpFile(null);
       setInpModelName("");
+      setMapSource("epanet");
       const firstPipe = resp.active_model.pipes[0]?.id ?? "";
       setSuspectedPipeId(firstPipe);
       setSelectedElement(firstPipe ? { kind: "pipe", id: firstPipe } : null);
@@ -364,7 +397,7 @@ export default function NetworkIntelligencePage() {
       <PageHeader
         eyebrow="Network Intelligence Foundation · Simulated Decision Support"
         title="Water Network Map & Hydraulic Simulation"
-        description="Inspect EPANET distribution topology, simulate suspected pipe failures against baseline hydraulics, compare valve-isolation scenarios, and review nearby citizen complaint assets."
+        description="Inspect geographical network assets, pipelines, and valves in Map View, or run EPANET hydraulic failure simulations and response comparisons in Simulation View."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <ProvenanceBadge provenance="SIMULATED" />
@@ -383,6 +416,13 @@ export default function NetworkIntelligencePage() {
                 ))}
               </select>
             )}
+            <Link
+              to="/network-map"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-aqua-line bg-aqua-panel px-3 font-mono text-xs font-medium text-aqua-ink transition-colors hover:border-aqua-cyan/50 hover:text-aqua-cyan"
+            >
+              <Network className="h-3.5 w-3.5 text-aqua-cyan" />
+              GIS Explorer
+            </Link>
             <button
               type="button"
               onClick={() => setUploadModalOpen(true)}
@@ -394,6 +434,79 @@ export default function NetworkIntelligencePage() {
           </div>
         }
       />
+
+      {/* Unified Network Section Switcher: Map View & Simulation View */}
+      <div
+        role="tablist"
+        aria-label="Network Views"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-aqua-line bg-aqua-panel p-2"
+      >
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeNetworkView === "map"}
+            onClick={() => setSearchParams({ view: "map" }, { replace: true })}
+            className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-xs font-semibold transition-colors ${
+              activeNetworkView === "map"
+                ? "border-aqua-cyan/45 bg-aqua-cyan/15 text-aqua-cyan"
+                : "border-transparent text-aqua-muted hover:bg-aqua-deep hover:text-aqua-ink"
+            }`}
+          >
+            <Globe2 className="h-4 w-4" />
+            <span>Map View</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeNetworkView === "monitoring"}
+            onClick={() =>
+              setSearchParams({ view: "monitoring" }, { replace: true })
+            }
+            className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-xs font-semibold transition-colors ${
+              activeNetworkView === "monitoring"
+                ? "border-aqua-cyan/45 bg-aqua-cyan/15 text-aqua-cyan"
+                : "border-transparent text-aqua-muted hover:bg-aqua-deep hover:text-aqua-ink"
+            }`}
+          >
+            <Gauge className="h-4 w-4" />
+            <span>Monitoring View</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeNetworkView === "simulation"}
+            onClick={() =>
+              setSearchParams({ view: "simulation" }, { replace: true })
+            }
+            className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-xs font-semibold transition-colors ${
+              activeNetworkView === "simulation"
+                ? "border-aqua-cyan/45 bg-aqua-cyan/15 text-aqua-cyan"
+                : "border-transparent text-aqua-muted hover:bg-aqua-deep hover:text-aqua-ink"
+            }`}
+          >
+            <Activity className="h-4 w-4" />
+            <span>Simulation View</span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pr-1">
+          <Link
+            to="/burst-detection"
+            className="inline-flex items-center gap-1.5 rounded-md border border-aqua-line bg-aqua-deep px-3 py-1.5 font-mono text-[11px] text-aqua-muted hover:border-aqua-cyan/45 hover:text-aqua-cyan"
+          >
+            <Radar className="h-3.5 w-3.5" />
+            Suspected Burst Investigation
+          </Link>
+          <Link
+            to="/decision-arena"
+            className="inline-flex items-center gap-1.5 rounded-md border border-aqua-line bg-aqua-deep px-3 py-1.5 font-mono text-[11px] text-aqua-muted hover:border-aqua-cyan/45 hover:text-aqua-cyan"
+          >
+            <GitCompare className="h-3.5 w-3.5" />
+            Response Strategy Comparison
+          </Link>
+        </div>
+      </div>
 
       {/* Safety & Honest Simulation Banner */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-aqua-amber/40 bg-aqua-amber/10 px-4 py-2.5 text-xs text-aqua-amber">
@@ -429,6 +542,315 @@ export default function NetworkIntelligencePage() {
 
       {loading && !model ? (
         <LoadingState label="Loading EPANET network model and baseline hydraulics..." />
+      ) : activeNetworkView === "monitoring" ? (
+        <NetworkMonitoringPanel
+          initialNodeFilter={monitoringNodeFilter}
+          onJumpToSimulation={() =>
+            setSearchParams({ view: "simulation" }, { replace: true })
+          }
+        />
+      ) : activeNetworkView === "map" ? (
+        <div className="space-y-4">
+          {/* City / Locality, Model Overlay & Layer Controls */}
+          <Panel bodyClassName="p-3">
+            <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase text-aqua-muted">
+                  <MapPin className="h-3.5 w-3.5 text-aqua-cyan" />
+                  City / Locality:
+                </label>
+                <select
+                  aria-label="Select city or locality"
+                  value={selectedLocalityId}
+                  onChange={(e) => setSelectedLocalityId(e.target.value)}
+                  className="h-8 rounded-md border border-aqua-line bg-aqua-deep px-2.5 font-mono text-xs text-aqua-ink focus:border-aqua-cyan focus:outline-none"
+                >
+                  {GEO_LOCALITIES.map((loc) => (
+                    <option key={loc.id} value={loc.id}>
+                      {loc.label}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Select map network overlay"
+                  value={mapSource}
+                  onChange={(e) =>
+                    setMapSource(e.target.value as "demo" | "epanet")
+                  }
+                  className="h-8 rounded-md border border-aqua-line bg-aqua-deep px-2.5 font-mono text-xs text-aqua-ink focus:border-aqua-cyan focus:outline-none"
+                >
+                  <option value="demo">
+                    Demo Network · Zone 01 (Pipes, Valves, Pumps, Reservoirs)
+                  </option>
+                  {model && (
+                    <option value="epanet">
+                      EPANET (.inp): {model.readiness.model_name} (
+                      {model.readiness.pipe_count} Pipes)
+                    </option>
+                  )}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => setUploadModalOpen(true)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-aqua-cyan/45 bg-aqua-cyan/15 px-2.5 font-mono text-[11px] font-semibold text-aqua-cyan hover:bg-aqua-cyan/25"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  Upload .inp
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.08em] text-aqua-muted">
+                  <Eye className="h-3.5 w-3.5" /> Layers:
+                </span>
+                {(
+                  [
+                    ["pipes", "Pipes"],
+                    ["junctions", "Junctions"],
+                    ["valves", "Valves"],
+                    ["pumps", "Pumps"],
+                    ["reservoirs", "Reservoirs"],
+                    ["facilities", "Facilities"],
+                    ["labels", "Labels"],
+                  ] as [keyof GeoMapLayerVisibility, string][]
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={geoLayers[key]}
+                    onClick={() =>
+                      setGeoLayers((prev) => ({ ...prev, [key]: !prev[key] }))
+                    }
+                    className={`rounded-md border px-2 py-1 font-mono text-[10.5px] transition-colors ${
+                      geoLayers[key]
+                        ? "border-aqua-cyan/45 bg-aqua-cyan/15 text-aqua-cyan"
+                        : "border-aqua-line bg-aqua-deep text-aqua-muted hover:text-aqua-ink"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <p className="mt-2.5 border-t border-aqua-line/60 pt-2 text-[11px] text-aqua-muted">
+              <strong className="text-aqua-ink">Geography vs Network Assets:</strong>{" "}
+              OpenStreetMap provides real geographical street tiles for the selected locality.
+              Overlay pipelines, junctions, valves, pumps, and reservoirs are simulated or
+              user-uploaded EPANET assets — never real municipal GIS infrastructure.
+            </p>
+          </Panel>
+
+          <div className="grid gap-5 xl:grid-cols-12">
+            <div className="xl:col-span-8">
+              <Panel
+                title="OpenStreetMap & Pipeline Network Explorer"
+                subtitle={
+                  mapSource === "epanet" && model
+                    ? `Uploaded / Active EPANET Overlay: ${model.readiness.model_name}`
+                    : "Simulated urban distribution network overlaid on OpenStreetMap"
+                }
+                actions={
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGeoOrSchematic((prev) =>
+                          prev === "geo" ? "schematic" : "geo",
+                        )
+                      }
+                      className="rounded border border-aqua-line bg-aqua-deep px-2.5 py-1 font-mono text-[10.5px] text-aqua-ink hover:border-aqua-cyan"
+                    >
+                      {geoOrSchematic === "geo" ? "Schematic View" : "Geo Map"}
+                    </button>
+                    {model && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSearchParams({ view: "simulation" }, { replace: true })
+                        }
+                        className="inline-flex items-center gap-1 rounded border border-aqua-cyan/40 bg-aqua-cyan/10 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-aqua-cyan hover:bg-aqua-cyan/20"
+                      >
+                        <Activity className="h-3 w-3" />
+                        Hydraulic Simulation
+                      </button>
+                    )}
+                  </div>
+                }
+              >
+                {mapSource === "epanet" && model ? (
+                  geoOrSchematic === "geo" ? (
+                    <GeoNetworkMap
+                      mode="epanet"
+                      model={model}
+                      scenario={displayedScenario}
+                      selectedElement={selectedElement}
+                      onSelectElement={setSelectedElement}
+                      suspectedPipeId={simulation?.suspected_pipe_id}
+                      complaintContext={complaintContext}
+                      pumps={model.readiness.is_sample ? pumps : []}
+                      layers={geoLayers}
+                      localityId={selectedLocalityId}
+                      heightClassName="h-[540px]"
+                    />
+                  ) : (
+                    <HydraulicNetworkMap
+                      model={model}
+                      scenario={displayedScenario}
+                      selectedElement={selectedElement}
+                      onSelectElement={setSelectedElement}
+                      suspectedPipeId={simulation?.suspected_pipe_id}
+                      complaintContext={complaintContext}
+                    />
+                  )
+                ) : geoOrSchematic === "geo" ? (
+                  <GeoNetworkMap
+                    mode="demo"
+                    pipelines={pipelines}
+                    junctions={junctions}
+                    reservoirs={reservoirs}
+                    valves={valves}
+                    pumps={pumps}
+                    facilities={facilities}
+                    selectedAsset={demoSelectedAsset}
+                    onSelectAsset={setDemoSelectedAsset}
+                    highlightPipeIds={["P-104"]}
+                    layers={geoLayers}
+                    localityId={selectedLocalityId}
+                    heightClassName="h-[540px]"
+                  />
+                ) : (
+                  <NetworkSchematic
+                    selectedAsset={demoSelectedAsset}
+                    onSelectAsset={setDemoSelectedAsset}
+                    highlightPipeIds={["P-104"]}
+                    heightClassName="h-[540px]"
+                  />
+                )}
+              </Panel>
+            </div>
+
+            <div className="space-y-4 xl:col-span-4">
+              {mapSource === "epanet" && model ? (
+                <Panel
+                  title={inspectorDetails?.title ?? "EPANET Asset Details"}
+                  subtitle="Click any pipe, junction, valve, or reservoir on OpenStreetMap"
+                  actions={<Network className="h-4 w-4 text-aqua-cyan" />}
+                >
+                  {inspectorDetails ? (
+                    <div className="space-y-3 text-xs">
+                      <dl className="divide-y divide-aqua-line/60">
+                        {inspectorDetails.rows.map(([label, value]) => (
+                          <div
+                            key={label}
+                            className="flex justify-between gap-3 py-2"
+                          >
+                            <dt className="text-aqua-muted">{label}</dt>
+                            <dd className="text-right font-mono font-medium text-aqua-ink">
+                              {value}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <div className="grid gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nodeTarget =
+                              selectedElement?.kind === "junction"
+                                ? selectedElement.id
+                                : null;
+                            setMonitoringNodeFilter(nodeTarget);
+                            setSearchParams(
+                              { view: "monitoring" },
+                              { replace: true },
+                            );
+                          }}
+                          className="w-full rounded-md border border-aqua-cyan/45 bg-aqua-cyan/15 px-3 py-2 font-mono text-[11px] font-semibold text-aqua-cyan hover:bg-aqua-cyan/25"
+                        >
+                          Check Sensor Monitoring
+                        </button>
+                        {inspectorDetails.canSimulatePipe &&
+                          model.readiness.is_simulatable && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSuspectedPipeId(
+                                  inspectorDetails.canSimulatePipe!,
+                                );
+                                setSearchParams(
+                                  { view: "simulation" },
+                                  { replace: true },
+                                );
+                                void handleRunSimulation(
+                                  inspectorDetails.canSimulatePipe!,
+                                );
+                              }}
+                              className="w-full rounded-md border border-aqua-critical/45 bg-aqua-critical/15 px-3 py-2 font-mono text-[11px] font-semibold text-aqua-critical hover:bg-aqua-critical/25"
+                            >
+                              Simulate Failure on{" "}
+                              {inspectorDetails.canSimulatePipe}
+                            </button>
+                          )}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-aqua-muted">
+                      Select any asset on the map to inspect attributes.
+                    </p>
+                  )}
+                </Panel>
+              ) : (
+                <>
+                  <AssetDetailsPanel
+                    selectedAsset={demoSelectedAsset}
+                    onClose={() => setDemoSelectedAsset(null)}
+                  />
+                  {demoSelectedAsset && (
+                    <Panel bodyClassName="p-3">
+                      <div className="grid gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMonitoringNodeFilter(
+                              demoSelectedAsset.kind === "junction"
+                                ? demoSelectedAsset.id
+                                : "ALL",
+                            );
+                            setSearchParams(
+                              { view: "monitoring" },
+                              { replace: true },
+                            );
+                          }}
+                          className="w-full rounded-md border border-aqua-cyan/45 bg-aqua-cyan/15 px-3 py-2 font-mono text-[11px] font-semibold text-aqua-cyan hover:bg-aqua-cyan/25"
+                        >
+                          Inspect Observations in Monitoring View
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (demoSelectedAsset.kind === "pipe") {
+                              setSuspectedPipeId(demoSelectedAsset.id);
+                            }
+                            setSearchParams(
+                              { view: "simulation" },
+                              { replace: true },
+                            );
+                          }}
+                          className="w-full rounded-md border border-aqua-amber/45 bg-aqua-amber/15 px-3 py-2 font-mono text-[11px] font-semibold text-aqua-amber hover:bg-aqua-amber/25"
+                        >
+                          Investigate in Simulation View
+                        </button>
+                      </div>
+                    </Panel>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
       ) : (
         model && (
           <>
@@ -580,7 +1002,18 @@ export default function NetworkIntelligencePage() {
                       : "Static network topology"
                   }
                   actions={
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setGeoOrSchematic((prev) =>
+                            prev === "geo" ? "schematic" : "geo",
+                          )
+                        }
+                        className="rounded border border-aqua-line bg-aqua-deep px-2.5 py-1 font-mono text-[10.5px] text-aqua-cyan hover:border-aqua-cyan"
+                      >
+                        {geoOrSchematic === "geo" ? "Schematic View" : "Real Geo Map"}
+                      </button>
                       {(
                         [
                           { key: "baseline", label: "Baseline" },
@@ -609,14 +1042,26 @@ export default function NetworkIntelligencePage() {
                     </div>
                   }
                 >
-                  <HydraulicNetworkMap
-                    model={model}
-                    scenario={displayedScenario}
-                    selectedElement={selectedElement}
-                    onSelectElement={setSelectedElement}
-                    suspectedPipeId={simulation?.suspected_pipe_id}
-                    complaintContext={complaintContext}
-                  />
+                  {geoOrSchematic === "geo" ? (
+                    <GeoNetworkMap
+                      mode="epanet"
+                      model={model}
+                      scenario={displayedScenario}
+                      selectedElement={selectedElement}
+                      onSelectElement={setSelectedElement}
+                      suspectedPipeId={simulation?.suspected_pipe_id}
+                      complaintContext={complaintContext}
+                    />
+                  ) : (
+                    <HydraulicNetworkMap
+                      model={model}
+                      scenario={displayedScenario}
+                      selectedElement={selectedElement}
+                      onSelectElement={setSelectedElement}
+                      suspectedPipeId={simulation?.suspected_pipe_id}
+                      complaintContext={complaintContext}
+                    />
+                  )}
                 </Panel>
               </div>
 
@@ -1063,6 +1508,28 @@ export default function NetworkIntelligencePage() {
           </div>
         </div>
       )}
+
+      {/* Portal Quick Links Footer */}
+      <footer className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-aqua-line bg-aqua-panel px-4 py-3 text-xs">
+        <span className="font-mono text-[11px] text-aqua-muted">
+          AquaPilot Access Portals:
+        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/portal"
+            className="inline-flex items-center gap-1.5 rounded-md border border-aqua-cyan/45 bg-aqua-cyan/15 px-3 py-1.5 font-mono text-[11px] font-semibold text-aqua-cyan hover:bg-aqua-cyan/25"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Staff Portal (/portal)
+          </Link>
+          <Link
+            to="/public"
+            className="inline-flex items-center gap-1.5 rounded-md border border-aqua-line bg-aqua-deep px-3 py-1.5 font-mono text-[11px] text-aqua-ink hover:border-aqua-cyan/50 hover:text-aqua-cyan"
+          >
+            Public Citizen Portal (/public)
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }

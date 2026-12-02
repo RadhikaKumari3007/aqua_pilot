@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   Bell,
@@ -82,12 +82,21 @@ const AVAIL_TONE: Record<EngineerAvailability, PillTone> = {
 
 export default function AuthorityDashboardPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const session = authorityApi.getStoredSession();
   const sessionToken = session?.token ?? null;
 
-  const [activeTab, setActiveTab] = useState<
-    "complaints" | "engineers" | "verification"
-  >("complaints");
+  const paramTab = searchParams.get("tab");
+  const activeTab: "complaints" | "engineers" | "verification" =
+    paramTab === "engineers" || paramTab === "verification"
+      ? paramTab
+      : "complaints";
+  const setActiveTab = (nextTab: "complaints" | "engineers" | "verification") => {
+    setSearchParams(
+      nextTab === "complaints" ? {} : { tab: nextTab },
+      { replace: true },
+    );
+  };
   const [data, setData] = useState<AuthorityComplaintsResponse | null>(null);
   const [engineers, setEngineers] = useState<EngineerRecord[]>([]);
   const [workOrders, setWorkOrders] = useState<WorkOrderRecord[]>([]);
@@ -396,7 +405,7 @@ export default function AuthorityDashboardPage() {
       setAssignModalOpen(false);
       await loadAll();
       setSaveNotice(
-        `Work Order ${resp.work_order.work_order_id} created (Pending Acceptance) and linked to ${resp.complaint.tracking_id}.`,
+        `Work Order ${resp.work_order.work_order_id} assigned to ${resp.work_order.engineer_name} (${resp.work_order.engineer_id}). Engineer notified immediately.`,
       );
     } catch (err) {
       setAssignError(
@@ -1150,6 +1159,62 @@ export default function AuthorityDashboardPage() {
               onSubmit={(e) => void handleSaveEngineer(e)}
               className="mt-4 space-y-3 text-xs"
             >
+              {!editingEngineer && (
+                <div>
+                  <label className="mb-1 block font-semibold text-aqua-cyan">
+                    Suggested Field Engineer Profiles (Optional Quick-Fill)
+                  </label>
+                  <select
+                    defaultValue=""
+                    onChange={(e) => {
+                      const presets: Record<
+                        string,
+                        {
+                          name: string;
+                          contact: string;
+                          spec: EngineerSpecialisation;
+                          zone: string;
+                        }
+                      > = {
+                        radhika: {
+                          name: "radhika",
+                          contact: "9845000001",
+                          spec: "Pipeline Repair",
+                          zone: "Central Zone",
+                        },
+                        santhoshini: {
+                          name: "santhoshini",
+                          contact: "9845000002",
+                          spec: "Valve Operations",
+                          zone: "North Zone",
+                        },
+                        arjun: {
+                          name: "arjun",
+                          contact: "9845000003",
+                          spec: "Leakage Inspection",
+                          zone: "South Zone",
+                        },
+                      };
+                      const chosen = presets[e.target.value];
+                      if (chosen) {
+                        setEngName(chosen.name);
+                        setEngContact(chosen.contact);
+                        setEngSpec(chosen.spec);
+                        setEngZone(chosen.zone);
+                        setEngAvail("Available");
+                        setEngPassword("aquapilot-eng");
+                      }
+                    }}
+                    className="h-9 w-full rounded-md border border-aqua-cyan/40 bg-aqua-deep px-3 text-aqua-ink focus:border-aqua-cyan focus:outline-none"
+                  >
+                    <option value="">-- Choose a suggested engineer profile --</option>
+                    <option value="radhika">radhika — Pipeline Repair (Central Zone)</option>
+                    <option value="santhoshini">santhoshini — Valve Operations (North Zone)</option>
+                    <option value="arjun">arjun — Leakage Inspection (South Zone)</option>
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label className="mb-1 block font-semibold text-aqua-ink">
                   Full Name *
@@ -1158,7 +1223,7 @@ export default function AuthorityDashboardPage() {
                   type="text"
                   value={engName}
                   onChange={(e) => setEngName(e.target.value)}
-                  placeholder="e.g. A. Deshmukh"
+                  placeholder="e.g. radhika, santhoshini, or arjun"
                   className="h-9 w-full rounded-md border border-aqua-line bg-aqua-deep px-3 text-aqua-ink focus:border-aqua-cyan focus:outline-none"
                 />
               </div>
@@ -1467,6 +1532,25 @@ export default function AuthorityDashboardPage() {
                   <label className="mb-1 block font-semibold text-aqua-ink">
                     Assignment Instructions *
                   </label>
+                  <select
+                    aria-label="Quick Instruction Template"
+                    defaultValue=""
+                    onChange={(e) => {
+                      if (e.target.value) setAssignInstructions(e.target.value);
+                    }}
+                    className="mb-2 h-8 w-full rounded-md border border-aqua-line bg-aqua-deep px-2.5 text-[11px] text-aqua-cyan focus:border-aqua-cyan focus:outline-none"
+                  >
+                    <option value="">-- Optional: auto-fill quick field instructions --</option>
+                    <option value="Inspect reported leak location, check adjacent valves, and upload before/inspection photos.">
+                      Standard Leak Inspection & Photo Evidence
+                    </option>
+                    <option value="Urgent burst response: inspect trunk pipe, verify hospital/school pressure, and submit findings.">
+                      Urgent Pipe Burst Assessment
+                    </option>
+                    <option value="Verify low supply pressure at zone junction, inspect isolation valves, and log findings.">
+                      Low Supply Pressure Check
+                    </option>
+                  </select>
                   <textarea
                     rows={3}
                     value={assignInstructions}

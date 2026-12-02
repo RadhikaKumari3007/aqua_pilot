@@ -1,18 +1,13 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Activity,
+  AlertTriangle,
+  Bell,
   BellRing,
   Building2,
   ClipboardList,
-  Database,
-  FileBarChart2,
-  FolderUp,
-  GitCompare,
   LayoutDashboard,
-  Microscope,
   Network,
-  Radar,
-  Settings,
+  Users,
   Wrench,
 } from "lucide-react";
 
@@ -30,155 +25,108 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-export const NAV_GROUPS: NavGroup[] = [
+export const AUTHORITY_NAV_ITEMS: NavItem[] = [
   {
-    label: "COMMAND",
-    items: [
-      {
-        label: "Overview",
-        to: "/",
-        icon: LayoutDashboard,
-        eyebrow: "Command",
-        description:
-          "Water Network Command Centre for monitoring simulated network conditions, suspected failures, and intervention readiness.",
-      },
-      {
-        label: "Network Map",
-        to: "/network-map",
-        icon: Network,
-        eyebrow: "Command",
-        description:
-          "Interactive engineering schematic of reservoirs, pumps, junctions, pipelines, valves, sensors, and protected facilities.",
-      },
-      {
-        label: "Network Simulation",
-        to: "/network",
-        icon: Activity,
-        eyebrow: "Command",
-        description:
-          "EPANET (.inp) network map, simulated hydraulic failure analysis, valve-isolation comparison, and complaint proximity.",
-      },
-      {
-        label: "Live Monitoring",
-        to: "/monitoring",
-        icon: Activity,
-        eyebrow: "Command",
-        description:
-          "Simulated pressure and flow observation explorer with sensor status filtering and baseline deviation charts.",
-      },
-    ],
+    label: "Dashboard",
+    to: "/",
+    icon: LayoutDashboard,
+    eyebrow: "Authority",
+    description:
+      "Plain-language summary of active water network incidents, work orders, and simulated health.",
   },
   {
-    label: "INTELLIGENCE",
-    items: [
-      {
-        label: "Burst Detection",
-        to: "/burst-detection",
-        icon: Radar,
-        eyebrow: "Intelligence",
-        description:
-          "Prototype hydraulic anomaly investigation and ranked candidate burst pipeline analysis.",
-      },
-      {
-        label: "Incident Analysis",
-        to: "/incident-analysis",
-        icon: Microscope,
-        eyebrow: "Intelligence",
-        description:
-          "Engineering investigation workspace detailing suspected pipe evidence, affected nodes, critical facilities, and timeline.",
-      },
-      {
-        label: "Decision Arena",
-        to: "/decision-arena",
-        icon: GitCompare,
-        eyebrow: "Intelligence",
-        description:
-          "Evaluate alternative valve-isolation strategies against water loss, customer impact, and critical facility constraints.",
-      },
-    ],
+    label: "Network",
+    to: "/network",
+    icon: Network,
+    eyebrow: "Authority",
+    description:
+      "Geographical water network map, hydraulic failure simulation, and response comparison.",
   },
   {
-    label: "RESPONSE",
-    items: [
-      {
-        label: "Incidents",
-        to: "/incidents",
-        icon: ClipboardList,
-        eyebrow: "Response",
-        description:
-          "Lifecycle register for tracking suspected and field-confirmed water network incidents from detection to verification.",
-        badgeCountKey: "activeIncidents",
-      },
-      {
-        label: "Alerts",
-        to: "/alerts",
-        icon: BellRing,
-        eyebrow: "Response",
-        description:
-          "Authority response and advisory dashboard for acknowledging alerts, reviewing evidence, and coordinating actions.",
-        badgeCountKey: "openAlerts",
-      },
-      {
-        label: "Repair Management",
-        to: "/repair-management",
-        icon: Wrench,
-        eyebrow: "Response",
-        description:
-          "Field engineering work-order queue for crew assignment, repair priority tracking, and restoration timelines.",
-        badgeCountKey: "openRepairs",
-      },
-    ],
+    label: "Incidents",
+    to: "/incidents",
+    icon: AlertTriangle,
+    eyebrow: "Authority",
+    description:
+      "Track active network incidents from detection through field investigation and closure.",
+    badgeCountKey: "activeIncidents",
   },
   {
-    label: "ASSURANCE",
-    items: [
-      {
-        label: "Critical Facilities",
-        to: "/critical-facilities",
-        icon: Building2,
-        eyebrow: "Assurance",
-        description:
-          "Protected essential infrastructure mapped to hydraulic network connection nodes and minimum service-pressure thresholds.",
-      },
-      {
-        label: "Reports",
-        to: "/reports",
-        icon: FileBarChart2,
-        eyebrow: "Assurance",
-        description:
-          "Demonstrative analytics covering incident trends, estimated water loss, pressure stability, and response times.",
-      },
-      {
-        label: "Network Data Intelligence",
-        to: "/network-data",
-        icon: FolderUp,
-        eyebrow: "Assurance",
-        description:
-          "Upload GeoJSON, Shapefile (.zip), KML, GeoPackage, or CSV/XLSX water infrastructure files to reconstruct topology and audit readiness.",
-      },
-      {
-        label: "Data Management",
-        to: "/data-management",
-        icon: Database,
-        eyebrow: "Assurance",
-        description:
-          "Inspect asset datasets, provenance classifications, and stage EPANET (.inp) network models for future backend ingestion.",
-      },
-    ],
+    label: "Work Orders & Repairs",
+    to: "/repair-management",
+    icon: Wrench,
+    eyebrow: "Authority",
+    description:
+      "Coordinate field work orders, assign engineers, and monitor repair completion progress.",
+    badgeCountKey: "openRepairs",
   },
   {
-    label: "SYSTEM",
-    items: [
-      {
-        label: "Settings",
-        to: "/settings",
-        icon: Settings,
-        eyebrow: "System",
-        description:
-          "Configure prototype network thresholds, critical facility constraints, alert preferences, and display options.",
-      },
-    ],
+    label: "Engineer Management",
+    to: "/authority?tab=engineers",
+    icon: Users,
+    eyebrow: "Authority",
+    description:
+      "Register municipal field engineers, review zones, and dispatch citizen complaint work orders.",
+  },
+  {
+    label: "Alerts",
+    to: "/alerts",
+    icon: BellRing,
+    eyebrow: "Authority",
+    description:
+      "Review system warnings, acknowledge priority alerts, and inspect impacted locations.",
+    badgeCountKey: "openAlerts",
+  },
+  {
+    label: "Critical Facilities",
+    to: "/critical-facilities",
+    icon: Building2,
+    eyebrow: "Authority",
+    description:
+      "Ensure hospitals, schools, and essential public utilities maintain safe water pressure.",
   },
 ];
 
-export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items);
+export const ENGINEER_NAV_ITEMS: NavItem[] = [
+  {
+    label: "My Dashboard",
+    to: "/engineer",
+    icon: LayoutDashboard,
+    eyebrow: "Field Engineer",
+    description:
+      "Overview of assigned field work orders, target deadlines, and unread dispatch alerts.",
+  },
+  {
+    label: "My Work Orders",
+    to: "/engineer?tab=work-orders",
+    icon: ClipboardList,
+    eyebrow: "Field Engineer",
+    description:
+      "Accept assignments, log site arrival, submit inspection findings, and record repairs.",
+  },
+  {
+    label: "Network",
+    to: "/network",
+    icon: Network,
+    eyebrow: "Field Engineer",
+    description:
+      "Geographical map and simulation workspace for inspecting pipelines and isolation valves.",
+  },
+  {
+    label: "Notifications",
+    to: "/engineer?tab=notifications",
+    icon: Bell,
+    eyebrow: "Field Engineer",
+    description:
+      "View work order assignments and rework notifications from municipal authority.",
+  },
+];
+
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: "NAVIGATION",
+    items: AUTHORITY_NAV_ITEMS,
+  },
+];
+
+export const NAV_ITEMS: NavItem[] = AUTHORITY_NAV_ITEMS;

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  Bell,
   ChevronDown,
   Droplets,
   Network,
@@ -9,7 +8,7 @@ import {
   Search,
   User,
 } from "lucide-react";
-import { NAV_ITEMS } from "@/config/navigation";
+import { AUTHORITY_NAV_ITEMS, ENGINEER_NAV_ITEMS } from "@/config/navigation";
 import StatusPill, { Dot } from "@/components/aqua/StatusPill";
 import InpUploadButton from "@/components/network/InpUploadButton";
 import { useAquaPilot } from "@/context/AquaPilotContext";
@@ -28,7 +27,6 @@ export default function TopBar({ backendStatus }: TopBarProps) {
     networks,
     activeNetwork,
     setActiveNetworkId,
-    alerts,
     incidents,
     pipelines,
     valves,
@@ -39,16 +37,11 @@ export default function TopBar({ backendStatus }: TopBarProps) {
     setSelectedIncidentId,
   } = useAquaPilot();
 
-  const [notifOpen, setNotifOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
-  const notifRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
-        setNotifOpen(false);
-      }
       if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
         setSearchFocused(false);
       }
@@ -57,12 +50,12 @@ export default function TopBar({ backendStatus }: TopBarProps) {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
+  const allNavItems = [...AUTHORITY_NAV_ITEMS, ...ENGINEER_NAV_ITEMS];
   const activeItem =
-    NAV_ITEMS.find((item) =>
-      item.to === "/" ? pathname === "/" : pathname.startsWith(item.to),
-    ) ?? NAV_ITEMS[0];
-
-  const unackAlerts = alerts.filter((a) => a.status === "Unacknowledged");
+    allNavItems.find((item) => {
+      const basePath = item.to.split("?")[0];
+      return basePath === "/" ? pathname === "/" : pathname.startsWith(basePath);
+    }) ?? AUTHORITY_NAV_ITEMS[0];
 
   const searchResults = useMemo(() => {
     const q = globalSearch.trim().toLowerCase();
@@ -271,65 +264,6 @@ export default function TopBar({ backendStatus }: TopBarProps) {
               )}
             />
           </button>
-        </div>
-
-        {/* Notifications */}
-        <div ref={notifRef} className="relative">
-          <button
-            type="button"
-            onClick={() => setNotifOpen((v) => !v)}
-            aria-label="Open alert notifications"
-            className="relative grid h-8 w-8 place-items-center rounded-md border border-aqua-line bg-aqua-panel text-aqua-muted transition-colors hover:border-aqua-cyan/40 hover:text-aqua-ink"
-          >
-            <Bell className="h-4 w-4" />
-            {unackAlerts.length > 0 && (
-              <span className="numeric absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-aqua-critical px-1 font-mono text-[9px] font-bold text-white">
-                {unackAlerts.length}
-              </span>
-            )}
-          </button>
-
-          {notifOpen && (
-            <div className="absolute right-0 top-10 z-40 w-80 rounded-lg border border-aqua-line bg-aqua-elevated p-3 shadow-2xl">
-              <div className="flex items-center justify-between border-b border-aqua-line pb-2">
-                <span className="text-xs font-semibold text-aqua-ink">
-                  Simulated Alert Feed
-                </span>
-                <span className="font-mono text-[10px] text-aqua-amber">
-                  DEMO ONLY
-                </span>
-              </div>
-              <div className="mt-2 space-y-2">
-                {alerts.slice(0, 3).map((a) => (
-                  <Link
-                    key={a.id}
-                    to="/alerts"
-                    onClick={() => setNotifOpen(false)}
-                    className="block rounded-md border border-aqua-line/70 bg-aqua-panel p-2 transition-colors hover:border-aqua-cyan/40"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] text-aqua-cyan">
-                        {a.id} · {a.suspectedPipeId}
-                      </span>
-                      <span className="font-mono text-[9.5px] text-aqua-muted">
-                        {a.status}
-                      </span>
-                    </div>
-                    <p className="mt-1 line-clamp-2 text-[11.5px] text-aqua-ink">
-                      {a.title}
-                    </p>
-                  </Link>
-                ))}
-              </div>
-              <Link
-                to="/alerts"
-                onClick={() => setNotifOpen(false)}
-                className="mt-2.5 block rounded-md bg-aqua-cyan/10 py-1.5 text-center font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-aqua-cyan hover:bg-aqua-cyan/20"
-              >
-                Open Alerts Workspace
-              </Link>
-            </div>
-          )}
         </div>
 
         {/* User Profile */}

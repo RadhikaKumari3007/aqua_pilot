@@ -107,3 +107,46 @@
     font-feature-settings: "tnum" 1;
   }
 }
+
+/* Leaflet Dark Civic Map Styling */
+.leaflet-container {
+  background: #06101e;
+  font-family: var(--font-body);
+}
+
+.aquapilot-osm-dark-filter {
+  filter: brightness(0.65) invert(1) contrast(1.12) hue-rotate(190deg) saturate(0.45);
+}
+
+.aquapilot-map-tooltip {
+  background: rgba(7, 17, 31, 0.94) !important;
+  border: 1px solid rgba(34, 211, 238, 0.4) !important;
+  border-radius: 6px !important;
+  color: #e2f1ff !important;
+  font-size: 11px !important;
+  line-height: 1.4 !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65) !important;
+}
+
+.aquapilot-map-tooltip::before {
+  display: none !important;
+}
+
+.aquapilot-div-icon {
+  background: transparent;
+  border: none;
+}
+
+.aquapilot-pulse-pin {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #f59e0b;
+  color: #07111f;
+  font-weight: 900;
+  font-size: 13px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.35);
+}

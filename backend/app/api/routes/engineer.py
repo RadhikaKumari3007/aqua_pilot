@@ -13,6 +13,7 @@ from app.core.auth import require_engineer, sign_role_token
 from app.core.config import settings
 from app.schemas.complaints import (
     BlockerReason,
+    EngineerCreateRequest,
     EngineerDashboardResponse,
     EngineerDashboardSummary,
     EngineerLoginRequest,
@@ -101,6 +102,33 @@ def engineer_login(payload: EngineerLoginRequest) -> EngineerSessionResponse:
             detail="This engineer account is inactive. Contact the municipal authority.",
         )
 
+    token = sign_role_token(
+        engineer.full_name,
+        role="engineer",
+        engineer_id=engineer.engineer_id,
+    )
+    return EngineerSessionResponse(
+        access_token=token,
+        engineer=engineer,
+        role="engineer",
+    )
+
+
+@router.post("/register", response_model=EngineerSessionResponse, status_code=201)
+def engineer_self_register(payload: EngineerCreateRequest) -> EngineerSessionResponse:
+    clean_name = payload.full_name.strip()
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Full name is required.")
+    existing = [
+        e for e in complaint_store.list_engineers()
+        if e.full_name.strip().lower() == clean_name.lower()
+    ]
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Engineer '{clean_name}' already exists ({existing[0].engineer_id}). Sign in instead.",
+        )
+    engineer = complaint_store.create_engineer(payload)
     token = sign_role_token(
         engineer.full_name,
         role="engineer",
